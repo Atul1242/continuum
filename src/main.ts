@@ -11,7 +11,7 @@ import { SessionController } from "./core/session";
 import { ConflictWatcher } from "./core/conflicts";
 import {
   addWidget,
-  moveWidget,
+  setOrder,
   resizeWidget,
   removeWidget,
   commitDraft,
@@ -118,7 +118,7 @@ async function boot(): Promise<void> {
     commitComposer() {
       if (!ui.composer) return;
       const { type, title } = ui.composer;
-      const id = addWidget(shared, type, identity.userId, { x: 0, y: nextRow(shared) });
+      const id = addWidget(shared, type, identity.userId);
       if (title.trim()) {
         shared.doc.transact(() => shared.widgets.get(id)?.set("title", title.trim()), identity.userId);
       }
@@ -157,8 +157,8 @@ async function boot(): Promise<void> {
       renderCanvas(app);
       renderInspector(app);
     },
-    moveWidgetTo(widgetId, x, y) {
-      moveWidget(shared, widgetId, x, y, identity.userId);
+    setWidgetOrder(widgetId, order) {
+      setOrder(shared, widgetId, order, identity.userId);
     },
     resizeWidgetTo(widgetId, w, h) {
       resizeWidget(shared, widgetId, w, h, identity.userId);
@@ -217,6 +217,13 @@ async function boot(): Promise<void> {
     session.patch({ scrollX: t.scrollLeft, scrollY: t.scrollTop });
   });
 
+  // Re-pack the masonry when the available width changes.
+  let resizeRaf = 0;
+  window.addEventListener("resize", () => {
+    cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(() => renderCanvas(app));
+  });
+
   keyboardShortcuts(app);
 
   // Decide whether to offer a resume, or just take over the session silently.
@@ -271,14 +278,6 @@ function keyboardShortcuts(app: AppContext): void {
   });
 }
 
-function nextRow(shared: ReturnType<typeof createShared>): number {
-  let bottom = 0;
-  shared.widgets.forEach((w) => {
-    bottom = Math.max(bottom, (w.get("y") as number) + (w.get("h") as number));
-  });
-  return bottom;
-}
-
 function seedIfEmpty(app: AppContext): void {
   const { shared, identity } = app;
   // Only the default workspace shows the sample dashboard; workspaces people
@@ -290,27 +289,21 @@ function seedIfEmpty(app: AppContext): void {
     shared.meta.set("seeded", true);
   }, identity.userId);
 
-  const place = (id: string, x: number, y: number, patch: Record<string, unknown>, title: string): void => {
+  const place = (id: string, patch: Record<string, unknown>, title: string): void => {
     const w = shared.widgets.get(id);
     if (!w) return;
     shared.doc.transact(() => {
-      w.set("x", x);
-      w.set("y", y);
       w.set("title", title);
       const cfg = { ...((w.get("config") as Record<string, unknown>) ?? {}), ...patch };
       w.set("config", cfg);
     }, identity.userId);
   };
 
-  place(addWidget(shared, "metric", identity.userId), 0, 0,
-    { value: "1,284", unit: "/min", trend: 4, accent: "#6ee7ff" }, "Transactions / min");
-  place(addWidget(shared, "metric", identity.userId), 3, 0,
-    { value: "37", unit: "", trend: -12, accent: "#fca5a5" }, "Failed (last hour)");
-  place(addWidget(shared, "status", identity.userId), 6, 0,
-    { state: "warn", label: "Gateway degraded" }, "Payment gateway");
-  place(addWidget(shared, "chart", identity.userId), 0, 2,
-    { series: [9, 11, 8, 14, 10, 18, 22, 16], kind: "line" }, "Failure rate — 24h");
-  place(addWidget(shared, "note", identity.userId), 5, 2, {}, "Incident notes");
+  place(addWidget(shared, "metric", identity.userId), { value: "1,284", unit: "/min", trend: 4 }, "Transactions / min");
+  place(addWidget(shared, "metric", identity.userId), { value: "37", unit: "", trend: -12 }, "Failed (last hour)");
+  place(addWidget(shared, "status", identity.userId), { state: "warn", label: "Gateway degraded" }, "Payment gateway");
+  place(addWidget(shared, "chart", identity.userId), { series: [9, 11, 8, 14, 10, 18, 22, 16], kind: "line" }, "Failure rate — 24h");
+  place(addWidget(shared, "note", identity.userId), {}, "Incident notes");
   app.renderAll();
 }
 

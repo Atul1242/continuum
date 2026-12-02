@@ -382,13 +382,14 @@ button {
 
 #canvas {
   position: relative;
-  width: 1680px;
-  height: 1180px;
-  padding: 24px;
+  width: 100%;
+  min-height: 100%;
 }
 
 .widget {
   position: absolute;
+  top: 0;
+  left: 0;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -397,7 +398,7 @@ button {
   flex-direction: column;
   overflow: hidden;
   touch-action: none;
-  transition: border-color var(--dur) ease-out, box-shadow var(--dur) ease-out;
+  transition: transform 0.34s cubic-bezier(0.2, 0.9, 0.2, 1), border-color var(--dur) ease-out, box-shadow var(--dur) ease-out;
 }
 .widget:hover {
   border-color: var(--line-2);

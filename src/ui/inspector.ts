@@ -67,7 +67,7 @@ export function renderInspector(app: AppContext): void {
     }
     children.push(
       el("div", { class: "inspector-meta" }, [
-        `${view.type} · ${view.w}×${view.h} · position ${view.x}, ${view.y}`,
+        `${view.type} · ${view.w}×${view.h}`,
       ]),
     );
   }
@@ -119,7 +119,7 @@ function dataTab(view: ReturnType<typeof readWidget>): HTMLElement {
   const rows: [string, string][] = [
     ["id", view.id],
     ["type", view.type],
-    ["position", `${view.x}, ${view.y}`],
+    ["order", String(view.order)],
     ["size", `${view.w} × ${view.h}`],
     ["created by", view.createdBy],
   ];

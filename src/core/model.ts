@@ -8,11 +8,9 @@ import type { Shared, WidgetType, LogEntry } from "./doc";
 export interface WidgetView {
   id: string;
   type: WidgetType;
-  x: number;
-  y: number;
   w: number;
   h: number;
-  z: number;
+  order: number;
   title: string;
   config: Record<string, unknown>;
   createdBy: string;
@@ -20,9 +18,9 @@ export interface WidgetView {
 
 const DEFAULT_SIZE: Record<WidgetType, { w: number; h: number }> = {
   metric: { w: 3, h: 2 },
-  chart: { w: 5, h: 4 },
-  table: { w: 6, h: 4 },
-  note: { w: 4, h: 3 },
+  chart: { w: 4, h: 4 },
+  table: { w: 4, h: 4 },
+  note: { w: 3, h: 3 },
   status: { w: 3, h: 2 },
 };
 
@@ -45,31 +43,25 @@ function rid(): string {
   return `w_${Math.random().toString(36).slice(2, 9)}`;
 }
 
-function topZ(shared: Shared): number {
+function nextOrder(shared: Shared): number {
   let max = 0;
   shared.widgets.forEach((w) => {
-    max = Math.max(max, (w.get("z") as number) ?? 0);
+    max = Math.max(max, (w.get("order") as number) ?? 0);
   });
   return max + 1;
 }
 
-export function addWidget(
-  shared: Shared,
-  type: WidgetType,
-  actor: string,
-  at?: { x: number; y: number },
-): string {
+export function addWidget(shared: Shared, type: WidgetType, actor: string): string {
   const id = rid();
   const size = DEFAULT_SIZE[type];
+  const order = nextOrder(shared);
   shared.doc.transact(() => {
     const w = new Y.Map<unknown>();
     w.set("id", id);
     w.set("type", type);
-    w.set("x", at?.x ?? 0);
-    w.set("y", at?.y ?? 0);
     w.set("w", size.w);
     w.set("h", size.h);
-    w.set("z", topZ(shared));
+    w.set("order", order);
     w.set("title", titleFor(type));
     w.set("config", defaultConfig(type));
     w.set("createdBy", actor);
@@ -94,14 +86,10 @@ function titleFor(type: WidgetType): string {
   return names[type];
 }
 
-export function moveWidget(shared: Shared, id: string, x: number, y: number, actor: string): void {
+export function setOrder(shared: Shared, id: string, order: number, actor: string): void {
   const w = shared.widgets.get(id);
   if (!w) return;
-  shared.doc.transact(() => {
-    w.set("x", Math.max(0, x));
-    w.set("y", Math.max(0, y));
-    w.set("z", topZ(shared));
-  }, actor);
+  shared.doc.transact(() => w.set("order", order), actor);
 }
 
 export function resizeWidget(shared: Shared, id: string, w: number, h: number, actor: string): void {
@@ -123,14 +111,14 @@ export function removeWidget(shared: Shared, id: string, actor: string): void {
 }
 
 export function readWidget(w: Y.Map<unknown>): WidgetView {
+  // Legacy widgets stored x/y; derive an order from them so old data still lays out.
+  const legacyOrder = ((w.get("y") as number) ?? 0) * 100 + ((w.get("x") as number) ?? 0);
   return {
     id: w.get("id") as string,
     type: w.get("type") as WidgetType,
-    x: w.get("x") as number,
-    y: w.get("y") as number,
     w: w.get("w") as number,
     h: w.get("h") as number,
-    z: (w.get("z") as number) ?? 0,
+    order: (w.get("order") as number) ?? legacyOrder,
     title: w.get("title") as string,
     config: (w.get("config") as Record<string, unknown>) ?? {},
     createdBy: w.get("createdBy") as string,

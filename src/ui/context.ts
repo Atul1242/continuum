@@ -40,7 +40,7 @@ export interface AppContext {
   saveWidget(widgetId: string): void;
   discardWidget(widgetId: string): void;
   deleteWidget(widgetId: string): void;
-  moveWidgetTo(widgetId: string, x: number, y: number): void;
+  setWidgetOrder(widgetId: string, order: number): void;
   resizeWidgetTo(widgetId: string, w: number, h: number): void;
 
   renameWorkspace(name: string): void;
