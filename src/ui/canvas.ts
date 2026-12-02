@@ -10,9 +10,9 @@ import { el } from "./dom";
 // and the cards glide to their new slots. Positions are derived, not stored —
 // the document only keeps each widget's size and order.
 
-export const CELL_W = 86;
-export const CELL_H = 60;
-export const GAP = 16;
+export const CELL_W = 92;
+export const CELL_H = 62;
+export const GAP = 18;
 const PAD = 20;
 const MIN_W = 2;
 const MAX_W = 12;
@@ -117,6 +117,11 @@ export function renderCanvas(app: AppContext): void {
     paintNode(app, node, v);
     sizeNode(node, Math.min(v.w, columns), v.h);
     translate(node, pos.get(v.id)!);
+    if (node.style.opacity === "0") {
+      requestAnimationFrame(() => {
+        node.style.opacity = "1";
+      });
+    }
   }
   for (const [id, node] of nodes) {
     if (!seen.has(id)) {
@@ -131,6 +136,7 @@ function ensureNode(app: AppContext, view: WidgetView): HTMLElement {
   if (existing) return existing;
 
   const node = el("div", { class: "widget", "data-id": view.id });
+  node.style.opacity = "0"; // new cards fade in once positioned
   const handle = el("div", { class: "resize", title: "Drag to resize" });
   node.append(handle);
   attachDrag(app, node);
@@ -188,7 +194,7 @@ function attachDrag(app: AppContext, node: HTMLElement): void {
       const canvasRect = document.getElementById("canvas")!.getBoundingClientRect();
       const px = e.clientX - canvasRect.left - grabX;
       const py = e.clientY - canvasRect.top - grabY;
-      node.style.transform = `translate(${px}px, ${py}px)`;
+      node.style.transform = `translate(${px}px, ${py}px) scale(1.03)`;
 
       // Where should the dragged card sit? Insert before the first other card
       // whose slot is past the pointer in reading order.

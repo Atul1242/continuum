@@ -398,7 +398,7 @@ button {
   flex-direction: column;
   overflow: hidden;
   touch-action: none;
-  transition: transform 0.34s cubic-bezier(0.2, 0.9, 0.2, 1), border-color var(--dur) ease-out, box-shadow var(--dur) ease-out;
+  transition: transform 0.34s cubic-bezier(0.2, 0.9, 0.2, 1), opacity 0.3s ease, border-color var(--dur) ease-out, box-shadow var(--dur) ease-out;
 }
 .widget:hover {
   border-color: var(--line-2);
@@ -419,7 +419,7 @@ button {
 }
 .widget.dragging {
   cursor: grabbing;
-  box-shadow: var(--shadow);
+  box-shadow: 0 24px 50px -16px rgba(27, 24, 19, 0.35);
   transition: none;
   z-index: 999;
 }
