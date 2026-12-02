@@ -6,10 +6,17 @@
 const BASE = `${location.protocol}//${location.hostname}:${__API_PORT__}/api`;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  // Only declare a JSON body when we actually send one — a body-less request
+  // (GET, DELETE, logout) that claims Content-Type: application/json is
+  // rejected by the server as an empty body.
+  const headers: Record<string, string> = { ...(init?.headers as Record<string, string> | undefined) };
+  if (init?.body != null && !("Content-Type" in headers)) {
+    headers["Content-Type"] = "application/json";
+  }
   const res = await fetch(`${BASE}${path}`, {
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
     ...init,
+    headers,
   });
   const data = (await res.json().catch(() => ({}))) as unknown;
   if (!res.ok) {
