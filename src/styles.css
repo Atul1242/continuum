@@ -21,6 +21,8 @@
 
   --accent: #1f78ff;
   --accent-fill: #e9f1ff;
+  --accent-2: #ff7a45; /* complement of the blue accent, used sparingly */
+  --accent-2-ink: #c7461c;
   --ok: #2f9e6b;
   --warn: #b9802a;
   --down: #cf4d5f;

@@ -209,6 +209,7 @@ async function boot(): Promise<void> {
   trackCursor(app);
   renderAll();
   requestAnimationFrame(() => document.body.classList.add("loaded"));
+  if (new URL(location.href).searchParams.get("signin")) openAuthModal();
 
   // Persist scroll position so "UI position" is reconstructed exactly.
   document.getElementById("canvas-wrap")?.addEventListener("scroll", (e) => {
@@ -313,12 +314,21 @@ function seedIfEmpty(app: AppContext): void {
   app.renderAll();
 }
 
-boot().catch((err) => {
-  console.error("[continuum] failed to start:", err);
-  document.body.append(
-    Object.assign(document.createElement("pre"), {
-      textContent: `Continuum failed to start: ${String(err)}`,
-      style: "color:#fca5a5;padding:24px;font-family:monospace",
-    }),
-  );
-});
+// Route: the marketing landing lives at "/"; the app runs once a workspace is
+// named (?room=). The landing is loaded on its own so its animation libraries
+// never weigh down the dashboard.
+if (new URL(location.href).searchParams.has("room")) {
+  boot().catch((err) => {
+    console.error("[continuum] failed to start:", err);
+    document.body.append(
+      Object.assign(document.createElement("pre"), {
+        textContent: `Continuum failed to start: ${String(err)}`,
+        style: "color:#fca5a5;padding:24px;font-family:monospace",
+      }),
+    );
+  });
+} else {
+  import("./landing/landing")
+    .then((m) => m.renderLanding())
+    .catch((err) => console.error("[continuum] landing failed:", err));
+}
