@@ -3,6 +3,7 @@ import type { Identity } from "../core/identity";
 import type { SyncProvider } from "../core/provider";
 import type { SessionController } from "../core/session";
 import type { ConflictWatcher } from "../core/conflicts";
+import type { ApiUser } from "../core/api";
 
 // The surface the UI modules are allowed to touch. main.ts implements it. This
 // keeps rendering code declarative — it reads `ui` and calls actions, and never
@@ -23,6 +24,7 @@ export interface AppContext {
   provider: SyncProvider;
   session: SessionController;
   conflicts: ConflictWatcher;
+  account: ApiUser | null;
   ui: UIState;
 
   select(id: string | null): void;
@@ -46,6 +48,9 @@ export interface AppContext {
 
   toggleOffline(): void;
   toggleActivity(): void;
+
+  openAuth(): void;
+  signOut(): void;
 
   renderAll(): void;
 }

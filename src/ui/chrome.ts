@@ -2,6 +2,7 @@ import type { AppContext } from "./context";
 import { WORKFLOW_STEPS } from "../core/doc";
 import { userDraftCount } from "../core/model";
 import { renderPeers } from "./presence";
+import { renderAccountControl } from "./auth";
 import { el, timeAgo } from "./dom";
 import type { SessionSnapshot } from "../core/session";
 
@@ -40,7 +41,7 @@ export function renderTopbar(app: AppContext): void {
       ]),
     ]),
     steps,
-    renderPeers(app),
+    el("div", { class: "topbar-right" }, [renderPeers(app), renderAccountControl(app)]),
   );
 }
 

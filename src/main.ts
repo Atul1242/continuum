@@ -2,7 +2,9 @@ import "./styles.css";
 import { Awareness } from "y-protocols/awareness";
 
 import { createShared, type WidgetType, type WorkflowStep } from "./core/doc";
-import { resolveIdentity, workspaceId } from "./core/identity";
+import { resolveIdentity, workspaceId, accountIdentity } from "./core/identity";
+import { api } from "./core/api";
+import { openAuthModal } from "./ui/auth";
 import { attachLocalStore } from "./core/persistence";
 import { SyncProvider } from "./core/provider";
 import { SessionController } from "./core/session";
@@ -28,8 +30,9 @@ import { renderTopbar, renderStatusbar, renderActivity, showResumeBanner } from 
 import { trackCursor, renderPresence } from "./ui/presence";
 
 async function boot(): Promise<void> {
-  const identity = resolveIdentity();
   const workspace = workspaceId();
+  const account = await api.me().then((r) => r.user).catch(() => null);
+  const identity = account ? accountIdentity(account) : resolveIdentity();
   const shared = createShared();
 
   // Wait for local state before deciding what to do — the whole point is that a
@@ -82,6 +85,7 @@ async function boot(): Promise<void> {
     provider,
     session,
     conflicts,
+    account,
     ui,
 
     select(id) {
@@ -189,6 +193,13 @@ async function boot(): Promise<void> {
       ui.showActivity = !ui.showActivity;
       renderActivity(app);
       renderStatusbar(app);
+    },
+
+    openAuth() {
+      openAuthModal();
+    },
+    signOut() {
+      api.logout().catch(() => {}).then(() => location.reload());
     },
 
     renderAll,

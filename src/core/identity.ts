@@ -73,6 +73,19 @@ export function resolveIdentity(): Identity {
   return { userId, deviceId, deviceLabel, name, color };
 }
 
+// Identity for a signed-in account: a stable user id from the server, the
+// account's name and colour, and this tab's device id (so cross-device resume
+// still works per account).
+export function accountIdentity(account: { id: string; name: string; color: string }): Identity {
+  let deviceId = sessionStorage.getItem("continuum:deviceId");
+  if (!deviceId) {
+    deviceId = rid("dev");
+    sessionStorage.setItem("continuum:deviceId", deviceId);
+  }
+  const deviceLabel = new URL(location.href).searchParams.get("device") ?? guessDeviceLabel();
+  return { userId: account.id, deviceId, deviceLabel, name: account.name, color: account.color };
+}
+
 export function workspaceId(): string {
   const url = new URL(location.href);
   const raw = url.searchParams.get("room") ?? "main";
