@@ -3,6 +3,7 @@ import { WORKFLOW_STEPS } from "../core/doc";
 import { userDraftCount } from "../core/model";
 import { renderPeers } from "./presence";
 import { renderAccountControl } from "./auth";
+import { renderWorkspaceSwitcher } from "./workspaces";
 import { el, timeAgo } from "./dom";
 import type { SessionSnapshot } from "../core/session";
 
@@ -33,12 +34,15 @@ export function renderTopbar(app: AppContext): void {
   });
 
   root.replaceChildren(
-    el("div", { class: "brand" }, [
-      el("span", { class: "brand-mark" }),
-      el("div", { class: "brand-text" }, [
-        el("span", { class: "brand-name" }, ["Continuum"]),
-        nameField,
+    el("div", { class: "brand-group" }, [
+      el("div", { class: "brand" }, [
+        el("span", { class: "brand-mark" }),
+        el("div", { class: "brand-text" }, [
+          el("span", { class: "brand-name" }, ["Continuum"]),
+          nameField,
+        ]),
       ]),
+      renderWorkspaceSwitcher(app),
     ]),
     steps,
     el("div", { class: "topbar-right" }, [renderPeers(app), renderAccountControl(app)]),

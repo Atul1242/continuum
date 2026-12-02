@@ -13,7 +13,7 @@ import * as decoding from "lib0/decoding";
 
 import { config } from "./config";
 import { loadDoc, persistUpdate, maybeCompact } from "./store";
-import { ensureWorkspace, touchWorkspace, addActivity } from "./models";
+import { ensureWorkspace, joinMember, touchWorkspace, addActivity } from "./models";
 import { sessionUser } from "./auth";
 
 // The realtime layer. Each workspace has one authoritative Y.Doc loaded from the
@@ -126,6 +126,7 @@ export function attachSync(server: Server): void {
 
 function onConnect(conn: WebSocket, name: string, userId: string | null, userName: string | null): void {
   ensureWorkspace(name, userId);
+  if (userId) joinMember(name, userId);
   const room = getRoom(name);
   const controlled = new Set<number>();
   room.conns.set(conn, controlled);

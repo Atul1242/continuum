@@ -130,6 +130,17 @@ export function addMember(workspaceId: string, userId: string, role = "editor"):
   insertMember.run(workspaceId, userId, role, Date.now());
 }
 
+const joinMemberStmt = db.prepare(
+  `INSERT INTO members (workspace_id, user_id, role, added_at) VALUES (?, ?, 'editor', ?)
+   ON CONFLICT(workspace_id, user_id) DO NOTHING`,
+);
+
+/** Record that a signed-in user has opened a workspace, without changing an
+ *  existing role (so an owner is never downgraded). */
+export function joinMember(workspaceId: string, userId: string): void {
+  joinMemberStmt.run(workspaceId, userId, Date.now());
+}
+
 // ---- Activity ------------------------------------------------------------
 
 export interface ActivityEvent {

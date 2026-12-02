@@ -280,6 +280,9 @@ function nextRow(shared: ReturnType<typeof createShared>): number {
 
 function seedIfEmpty(app: AppContext): void {
   const { shared, identity } = app;
+  // Only the default workspace shows the sample dashboard; workspaces people
+  // create start empty.
+  if (workspaceId() !== "main") return;
   if (shared.widgets.size > 0 || shared.meta.get("seeded")) return;
   shared.doc.transact(() => {
     shared.meta.set("name", "Payments — Live operations");
