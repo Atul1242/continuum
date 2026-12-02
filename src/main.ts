@@ -327,6 +327,10 @@ if (new URL(location.href).searchParams.has("room")) {
       }),
     );
   });
+} else if (new URL(location.href).searchParams.get("view") === "signin") {
+  import("./landing/signin")
+    .then((m) => m.renderSignIn())
+    .catch((err) => console.error("[continuum] sign-in failed:", err));
 } else {
   import("./landing/landing")
     .then((m) => m.renderLanding())

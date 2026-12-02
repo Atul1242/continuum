@@ -54,8 +54,9 @@ function openApp(): void {
   location.href = `${location.pathname}?room=main`;
 }
 
-function openSignIn(): void {
-  location.href = `${location.pathname}?room=main&signin=1`;
+function openSignIn(mode?: "register"): void {
+  const query = mode === "register" ? "?view=signin&mode=register" : "?view=signin";
+  location.href = `${location.pathname}${query}`;
 }
 
 function anchor(id: string): (e: Event) => void {
@@ -73,7 +74,7 @@ function build(): HTMLElement {
     el("div", { class: "l-brand" }, [el("span", { class: "l-mark" }), el("span", {}, ["Continuum"])]),
     el("nav", { class: "l-nav-right" }, [
       el("a", { class: "l-nav-link", href: "#features", onClick: anchor("#features") }, ["Features"]),
-      el("button", { class: "l-btn l-ghost", onClick: openSignIn }, ["Sign in"]),
+      el("button", { class: "l-btn l-ghost", onClick: () => openSignIn() }, ["Sign in"]),
       el("button", { class: "l-btn l-primary", onClick: openApp }, ["Open the dashboard"]),
     ]),
   ]);
@@ -94,7 +95,7 @@ function build(): HTMLElement {
       ]),
       el("div", { class: "l-cta hero-in" }, [
         el("button", { class: "l-btn l-primary l-lg", onClick: openApp }, ["Open the dashboard"]),
-        el("button", { class: "l-btn l-ghost l-lg", onClick: openSignIn }, ["Create an account"]),
+        el("button", { class: "l-btn l-ghost l-lg", onClick: () => openSignIn("register") }, ["Create an account"]),
       ]),
     ]),
     el("div", { class: "l-scroll hero-in" }, ["Scroll to explore"]),
