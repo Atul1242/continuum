@@ -10,11 +10,61 @@ import {
 } from "y-protocols/awareness";
 import * as encoding from "lib0/encoding";
 import * as decoding from "lib0/decoding";
+import { timingSafeEqual } from "node:crypto";
 
 import { config } from "./config";
 import { loadDoc, persistUpdate, maybeCompact } from "./store";
-import { ensureWorkspace, joinMember, touchWorkspace, addActivity } from "./models";
+import {
+  ensureWorkspace,
+  getWorkspace,
+  getMemberRole,
+  addMember,
+  isPublicRoom,
+  touchWorkspace,
+  addActivity,
+  type Workspace,
+} from "./models";
 import { sessionUser } from "./auth";
+
+type Role = "owner" | "editor" | "viewer";
+
+/** Constant-time token comparison that tolerates mismatched lengths. */
+function tokenMatches(given: string | null, expected: string | null): boolean {
+  if (!given || !expected) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+// Decide whether a connection may open a room and with what rights. The public
+// demo room is open to everyone; a brand-new private room is claimed by its
+// first opener; an existing private room admits only its owner, its members,
+// and anyone presenting a valid share token (which also enrols them).
+function authorize(
+  name: string,
+  ws: Workspace | undefined,
+  userId: string | null,
+  invite: string | null,
+): Role | null {
+  if (isPublicRoom(name)) return "editor";
+  if (!ws) return "editor"; // create-on-open: ensureWorkspace will set the owner
+  if (!ws.owner_id) return "editor"; // legacy ownerless room, left open
+
+  if (userId) {
+    if (ws.owner_id === userId) return "owner";
+    const existing = getMemberRole(name, userId);
+    if (existing) return existing as Role;
+    if (tokenMatches(invite, ws.invite_token)) {
+      addMember(name, userId, "editor");
+      return "editor";
+    }
+    if (tokenMatches(invite, ws.view_token)) {
+      addMember(name, userId, "viewer");
+      return "viewer";
+    }
+  }
+  return null; // not a member, no valid token → denied
+}
 
 // The realtime layer. Each workspace has one authoritative Y.Doc loaded from the
 // database; every update a client makes is appended to the durable log and then
@@ -118,20 +168,39 @@ export function attachSync(server: Server): void {
     }
     const cookies = req.headers.cookie ? parseCookie(req.headers.cookie) : {};
     const user = sessionUser(cookies[config.cookieName]);
+
+    // Per-workspace access control. The decision is made before any document is
+    // handed over, so a non-member never receives private state.
+    const invite = url.searchParams.get("invite");
+    const role = authorize(name, getWorkspace(name), user?.id ?? null, invite);
+    if (!role) {
+      // Complete the handshake, then close with an application code the client
+      // recognises so it stops reconnecting and shows a clear message instead of
+      // looping as if the network were down.
+      wss.handleUpgrade(req, socket, head, (ws) => ws.close(4403, "No access to this workspace"));
+      return;
+    }
+
     wss.handleUpgrade(req, socket, head, (ws) => {
-      onConnect(ws, name, user?.id ?? null, user?.name ?? null);
+      onConnect(ws, name, user?.id ?? null, user?.name ?? null, role);
     });
   });
 }
 
-function onConnect(conn: WebSocket, name: string, userId: string | null, userName: string | null): void {
+function onConnect(
+  conn: WebSocket,
+  name: string,
+  userId: string | null,
+  userName: string | null,
+  role: Role,
+): void {
   ensureWorkspace(name, userId);
-  if (userId) joinMember(name, userId);
+  const readOnly = role === "viewer";
   const room = getRoom(name);
   const controlled = new Set<number>();
   room.conns.set(conn, controlled);
   conn.binaryType = "arraybuffer";
-  addActivity(name, "join", userId, `${userName ?? "A guest"} connected`);
+  addActivity(name, "join", userId, `${userName ?? "A guest"} connected${readOnly ? " (view only)" : ""}`);
 
   const enc = encoding.createEncoder();
   encoding.writeVarUint(enc, MSG_SYNC);
@@ -152,8 +221,20 @@ function onConnect(conn: WebSocket, name: string, userId: string | null, userNam
       const reply = encoding.createEncoder();
       const type = decoding.readVarUint(decoder);
       if (type === MSG_SYNC) {
-        encoding.writeVarUint(reply, MSG_SYNC);
-        syncProtocol.readSyncMessage(decoder, reply, room.doc, conn);
+        if (readOnly) {
+          // A viewer may request state (sync step 1) but never mutate it: sync
+          // step 2 and update frames are dropped, so their edits never persist
+          // or reach other clients. The security boundary lives here, server
+          // side — it does not depend on the client behaving.
+          const sub = decoding.readVarUint(decoder);
+          if (sub === syncProtocol.messageYjsSyncStep1) {
+            encoding.writeVarUint(reply, MSG_SYNC);
+            syncProtocol.readSyncStep1(decoder, reply, room.doc);
+          }
+        } else {
+          encoding.writeVarUint(reply, MSG_SYNC);
+          syncProtocol.readSyncMessage(decoder, reply, room.doc, conn);
+        }
         if (encoding.length(reply) > 1) conn.send(encoding.toUint8Array(reply));
       } else if (type === MSG_AWARENESS) {
         const update = decoding.readVarUint8Array(decoder);

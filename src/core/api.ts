@@ -43,6 +43,15 @@ export interface WorkspaceSummary {
   update_count: number;
 }
 
+export type WorkspaceRole = "owner" | "editor" | "viewer";
+
+export interface WorkspaceAccess {
+  workspace: WorkspaceSummary;
+  role: WorkspaceRole;
+  // Present only when the caller owns the workspace.
+  share?: { editToken: string; viewToken: string };
+}
+
 export const api = {
   health: () => request<{ status: string; version: string; uptime: number }>("/health"),
   stats: () => request<{ db: Record<string, number>; live: { rooms: number; connections: number } }>("/stats"),
@@ -61,6 +70,7 @@ export const api = {
   logout: () => request<{ ok: true }>("/auth/logout", { method: "POST" }),
 
   listWorkspaces: () => request<{ workspaces: WorkspaceSummary[] }>("/workspaces"),
+  workspace: (id: string) => request<WorkspaceAccess>(`/workspaces/${encodeURIComponent(id)}`),
   createWorkspace: (name: string, id?: string) =>
     request<{ workspace: WorkspaceSummary }>("/workspaces", {
       method: "POST",

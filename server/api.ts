@@ -16,11 +16,34 @@ import {
   listWorkspaces,
   createWorkspace,
   getWorkspace,
+  getMemberRole,
+  isPublicRoom,
+  ensureTokens,
   setWorkspaceName,
   removeWorkspace,
   listActivity,
+  type Workspace,
 } from "./models";
 import { syncStats } from "./sync";
+
+type Role = "owner" | "editor" | "viewer";
+
+/** The role a caller holds in a workspace, mirroring the sync socket's policy:
+ *  the public demo room and legacy ownerless rooms are open; a private room is
+ *  limited to its owner and members. */
+function accessRole(ws: Workspace, userId: string | null): Role | null {
+  if (isPublicRoom(ws.id)) return "editor";
+  if (!ws.owner_id) return "editor";
+  if (!userId) return null;
+  if (ws.owner_id === userId) return "owner";
+  return (getMemberRole(ws.id, userId) as Role | null) ?? null;
+}
+
+/** A workspace shaped for the client, with the secret share tokens removed. */
+function publicWorkspace(ws: Workspace): Omit<Workspace, "invite_token" | "view_token"> {
+  const { invite_token: _i, view_token: _v, ...rest } = ws;
+  return rest;
+}
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -99,16 +122,30 @@ export function registerApi(app: FastifyInstance): void {
     const { id } = req.params as { id: string };
     const ws = getWorkspace(id);
     if (!ws) return reply.code(404).send({ error: "Not found" });
-    return { workspace: ws };
+    const role = accessRole(ws, req.user?.id ?? null);
+    if (!role) return reply.code(403).send({ error: "You don't have access to this workspace" });
+
+    const body: Record<string, unknown> = { workspace: publicWorkspace(ws), role };
+    // Only the owner can mint invitations, so only the owner receives the tokens.
+    if (role === "owner") {
+      const withTokens = ensureTokens(ws);
+      body.share = { editToken: withTokens.invite_token, viewToken: withTokens.view_token };
+    }
+    return body;
   });
 
   app.patch("/api/workspaces/:id", async (req, reply) => {
     const { id } = req.params as { id: string };
     const { name } = (req.body ?? {}) as Body;
-    if (!getWorkspace(id)) return reply.code(404).send({ error: "Not found" });
+    const ws = getWorkspace(id);
+    if (!ws) return reply.code(404).send({ error: "Not found" });
+    const role = accessRole(ws, req.user?.id ?? null);
+    if (role !== "owner" && role !== "editor") {
+      return reply.code(403).send({ error: "You don't have permission to rename this workspace" });
+    }
     if (!name || !name.trim()) return reply.code(400).send({ error: "Name is required" });
     setWorkspaceName(id, name.trim().slice(0, 80));
-    return { workspace: getWorkspace(id) };
+    return { workspace: publicWorkspace(getWorkspace(id)!) };
   });
 
   app.delete("/api/workspaces/:id", async (req, reply) => {
@@ -123,8 +160,13 @@ export function registerApi(app: FastifyInstance): void {
     return { ok: true };
   });
 
-  app.get("/api/workspaces/:id/activity", async (req) => {
+  app.get("/api/workspaces/:id/activity", async (req, reply) => {
     const { id } = req.params as { id: string };
+    const ws = getWorkspace(id);
+    if (!ws) return reply.code(404).send({ error: "Not found" });
+    if (!accessRole(ws, req.user?.id ?? null)) {
+      return reply.code(403).send({ error: "You don't have access to this workspace" });
+    }
     const q = req.query as Record<string, string>;
     const limit = Math.min(200, Number(q.limit ?? 50) || 50);
     return { activity: listActivity(id, limit) };

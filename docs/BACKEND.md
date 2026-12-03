@@ -49,6 +49,28 @@ the same cookie to attribute activity to a signed-in user.
 
 Set `SYNC_TOKEN` to additionally require a shared secret on the sync socket.
 
+## Access control
+
+Access is decided **before** any document bytes are handed over, so a non-member
+never receives private state. The policy is the same on the sync socket and on the
+REST endpoints:
+
+- **`main`** is the public demo sandbox — anyone, signed in or not, may edit it.
+- A **brand-new** private room is claimed by its first opener, who becomes the
+  **owner**.
+- An existing private room admits only its **owner** and **members**. Everyone
+  else is refused: the socket completes the handshake and then closes with the
+  application code **`4403`**, which the client treats as "no access" (and stops
+  reconnecting) rather than a dropped network.
+- **Sharing is capability-based.** Each workspace has an unguessable **edit token**
+  and **view token** (only the owner can read them). Opening with a valid token
+  enrols the visitor at the bound role — a view link makes them a **viewer**.
+- **Roles** are enforced server-side. A `viewer` connection may request state but
+  its sync-update and sync-step-2 frames are dropped, so its edits never persist
+  or reach other clients — the boundary does not depend on the client behaving.
+  `owner`/`editor` may write. Renaming requires `owner`/`editor`; deleting requires
+  `owner`.
+
 ## REST API
 
 All bodies and responses are JSON. Errors use the shape `{ "error": "..." }`.
@@ -63,8 +85,8 @@ All bodies and responses are JSON. Errors use the shape `{ "error": "..." }`.
 | `GET` | `/api/auth/me` | the signed-in user, or `null` |
 | `GET` | `/api/workspaces` | workspaces (the user's when signed in) with counts |
 | `POST` | `/api/workspaces` | `{ name, id? }` → create a workspace |
-| `GET` | `/api/workspaces/:id` | one workspace |
-| `PATCH` | `/api/workspaces/:id` | `{ name }` → rename |
+| `GET` | `/api/workspaces/:id` | one workspace + the caller's `role`; share tokens for the owner (members only, else `403`) |
+| `PATCH` | `/api/workspaces/:id` | `{ name }` → rename (owner/editor only) |
 | `DELETE` | `/api/workspaces/:id` | delete (owner only) |
 | `GET` | `/api/workspaces/:id/activity` | recent audit events |
 

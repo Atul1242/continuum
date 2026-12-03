@@ -33,6 +33,11 @@ async function boot(): Promise<void> {
   const workspace = workspaceId();
   const account = await api.me().then((r) => r.user).catch(() => null);
   const identity = account ? accountIdentity(account) : resolveIdentity();
+  // What may this caller do here? The server is the real gate; this just lets
+  // the UI reflect it (disable editing for viewers) ahead of the socket.
+  const access = await api.workspace(workspace).catch(() => null);
+  const role = access?.role ?? null;
+  const readOnly = role === "viewer";
   const shared = createShared();
 
   // Wait for local state before deciding what to do — the whole point is that a
@@ -54,10 +59,13 @@ async function boot(): Promise<void> {
   });
 
   const proto = location.protocol === "https:" ? "wss" : "ws";
-  const token = new URL(location.href).searchParams.get("token");
+  const params = new URL(location.href).searchParams;
   const base = `${proto}://${location.hostname}:${__API_PORT__}/sync/${encodeURIComponent(workspace)}`;
-  const url = token ? `${base}?token=${encodeURIComponent(token)}` : base;
-  const provider = new SyncProvider(url, shared.doc, awareness);
+  const query = new URLSearchParams();
+  if (params.get("token")) query.set("token", params.get("token")!);
+  if (params.get("invite")) query.set("invite", params.get("invite")!);
+  const qs = query.toString();
+  const provider = new SyncProvider(qs ? `${base}?${qs}` : base, shared.doc, awareness);
   const conflicts = new ConflictWatcher(shared, identity.userId);
 
   const ui: UIState = {
@@ -79,6 +87,40 @@ async function boot(): Promise<void> {
     renderPresence(app);
   };
 
+  // Viewers (and anyone the socket refuses) can look but not touch. Each mutating
+  // action bails early through this; the server enforces the same rule so a
+  // tampered client gains nothing.
+  const denyIfReadOnly = (): boolean => {
+    if (!readOnly) return false;
+    toast("This workspace is view-only for you.");
+    return true;
+  };
+
+  const copyToClipboard = (text: string, ok: string): void => {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(() => toast(ok), () => toast(text));
+    } else {
+      toast(text);
+    }
+  };
+
+  // Share links carry a capability token, not the room name alone, so a room can
+  // no longer be joined by guessing its id. The token is fetched fresh so it also
+  // works the first time a just-created workspace is shared.
+  const roomLink = (): string => `${location.origin}/?room=${encodeURIComponent(workspace)}`;
+  const shareLink = async (which: "editToken" | "viewToken", ok: string): Promise<void> => {
+    const fresh = await api.workspace(workspace).catch(() => null);
+    const tok = fresh?.share?.[which];
+    if (tok) {
+      copyToClipboard(`${roomLink()}&invite=${encodeURIComponent(tok)}`, ok);
+    } else if (which === "editToken") {
+      // Public or ownerless rooms need no capability token to open.
+      copyToClipboard(roomLink(), "Link copied");
+    } else {
+      toast("Only the workspace owner can create a view-only link.");
+    }
+  };
+
   const app: AppContext = {
     shared,
     identity,
@@ -86,6 +128,8 @@ async function boot(): Promise<void> {
     session,
     conflicts,
     account,
+    role,
+    readOnly,
     ui,
 
     select(id) {
@@ -106,6 +150,7 @@ async function boot(): Promise<void> {
     },
 
     openComposer(type: WidgetType) {
+      if (denyIfReadOnly()) return;
       ui.composer = { type, title: "" };
       session.patch({ composer: ui.composer });
       renderPalette(app);
@@ -116,7 +161,7 @@ async function boot(): Promise<void> {
       session.patch({ composer: ui.composer });
     },
     commitComposer() {
-      if (!ui.composer) return;
+      if (!ui.composer || denyIfReadOnly()) return;
       const { type, title } = ui.composer;
       const id = addWidget(shared, type, identity.userId);
       if (title.trim()) {
@@ -134,49 +179,51 @@ async function boot(): Promise<void> {
     },
 
     editDraft(widgetId, field, value) {
+      if (denyIfReadOnly()) return;
       setDraftField(shared, identity.userId, widgetId, field, value);
       conflicts.noteLocalEdit(widgetId, field === "title" ? "title" : "config");
       renderCanvas(app);
       renderStatusbar(app);
     },
     saveWidget(widgetId) {
+      if (denyIfReadOnly()) return;
       commitDraft(shared, identity.userId, widgetId);
       renderCanvas(app);
       renderInspector(app);
       renderStatusbar(app);
     },
     discardWidget(widgetId) {
+      if (denyIfReadOnly()) return;
       discardDraft(shared, identity.userId, widgetId);
       renderCanvas(app);
       renderInspector(app);
       renderStatusbar(app);
     },
     deleteWidget(widgetId) {
+      if (denyIfReadOnly()) return;
       removeWidget(shared, widgetId, identity.userId);
       if (ui.selectedId === widgetId) ui.selectedId = null;
       renderCanvas(app);
       renderInspector(app);
     },
     setWidgetOrder(widgetId, order) {
+      if (denyIfReadOnly()) return;
       setOrder(shared, widgetId, order, identity.userId);
     },
     resizeWidgetTo(widgetId, w, h) {
+      if (denyIfReadOnly()) return;
       resizeWidget(shared, widgetId, w, h, identity.userId);
     },
     renameWorkspace(name) {
+      if (denyIfReadOnly()) return;
       const clean = name.trim().slice(0, 80) || "Untitled dashboard";
       shared.doc.transact(() => shared.meta.set("name", clean), identity.userId);
     },
     copyShareLink() {
-      const link = `${location.origin}/?user=${encodeURIComponent(identity.userId)}&room=${encodeURIComponent(workspace)}`;
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(link).then(
-          () => toast("Link copied — open it on another device to resume here"),
-          () => toast(link),
-        );
-      } else {
-        toast(link);
-      }
+      void shareLink("editToken", "Edit link copied — share it to collaborate here");
+    },
+    copyViewLink() {
+      void shareLink("viewToken", "View-only link copied");
     },
 
     toggleOffline() {
@@ -207,9 +254,25 @@ async function boot(): Promise<void> {
 
   wireObservers(app, awareness);
   trackCursor(app);
+  document.body.classList.toggle("read-only", readOnly);
   renderAll();
   requestAnimationFrame(() => document.body.classList.add("loaded"));
   if (new URL(location.href).searchParams.get("signin")) openAuthModal();
+
+  // If the socket refuses access, say so once. When the link carried an invite
+  // but the visitor is not signed in, the token can only bind to an account —
+  // so offer sign-in rather than leaving them staring at "No access".
+  let announcedDenied = false;
+  provider.onStatus((status) => {
+    if (status !== "denied" || announcedDenied) return;
+    announcedDenied = true;
+    if (params.get("invite") && !account) {
+      toast("Sign in to open this shared workspace.");
+      openAuthModal();
+    } else {
+      toast("You don't have access to this workspace.");
+    }
+  });
 
   // Persist scroll position so "UI position" is reconstructed exactly.
   document.getElementById("canvas-wrap")?.addEventListener("scroll", (e) => {

@@ -168,6 +168,7 @@ function attachDrag(app: AppContext, node: HTMLElement): void {
     if (target.closest("input,textarea,button,select,.resize")) return;
     const id = node.dataset.id!;
     app.select(id);
+    if (app.readOnly) return;
 
     const wrap = document.getElementById("canvas-wrap")!;
     const columns = columnsFor(wrap);
@@ -249,6 +250,7 @@ function attachDrag(app: AppContext, node: HTMLElement): void {
 function attachResize(app: AppContext, node: HTMLElement, handle: HTMLElement): void {
   handle.addEventListener("pointerdown", (ev) => {
     ev.stopPropagation();
+    if (app.readOnly) return;
     const id = node.dataset.id!;
     app.select(id);
 

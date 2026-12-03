@@ -32,11 +32,13 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 
 CREATE TABLE IF NOT EXISTS workspaces (
-  id         TEXT PRIMARY KEY,
-  name       TEXT NOT NULL,
-  owner_id   TEXT REFERENCES users(id) ON DELETE SET NULL,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  id           TEXT PRIMARY KEY,
+  name         TEXT NOT NULL,
+  owner_id     TEXT REFERENCES users(id) ON DELETE SET NULL,
+  invite_token TEXT,
+  view_token   TEXT,
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS members (
@@ -74,3 +76,14 @@ CREATE INDEX IF NOT EXISTS idx_updates_ws  ON doc_updates(workspace_id, id);
 CREATE INDEX IF NOT EXISTS idx_activity_ws ON activity(workspace_id, id);
 CREATE INDEX IF NOT EXISTS idx_members_user ON members(user_id);
 `);
+
+// Additive migrations for databases created before a column existed. SQLite has
+// no "ADD COLUMN IF NOT EXISTS", so each is attempted and the duplicate-column
+// error is swallowed.
+for (const column of ["invite_token TEXT", "view_token TEXT"]) {
+  try {
+    db.exec(`ALTER TABLE workspaces ADD COLUMN ${column}`);
+  } catch {
+    /* column already present */
+  }
+}

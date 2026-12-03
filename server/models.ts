@@ -1,5 +1,16 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { db } from "./db";
+
+// The demo sandbox is intentionally public so anyone can try live collaboration;
+// every other workspace is private to its owner and invited members.
+const PUBLIC_ROOMS = new Set(["main"]);
+export function isPublicRoom(id: string): boolean {
+  return PUBLIC_ROOMS.has(id);
+}
+
+function newToken(): string {
+  return randomUUID().replace(/-/g, "") + randomBytes(6).toString("hex");
+}
 
 // Typed data-access helpers over the SQLite tables. Routes and the sync server
 // call these rather than writing SQL inline.
@@ -48,27 +59,32 @@ export interface Workspace {
   id: string;
   name: string;
   owner_id: string | null;
+  invite_token: string | null;
+  view_token: string | null;
   created_at: number;
   updated_at: number;
 }
 
 const wsById = db.prepare("SELECT * FROM workspaces WHERE id = ?");
 const insertWs = db.prepare(
-  "INSERT INTO workspaces (id, name, owner_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+  "INSERT INTO workspaces (id, name, owner_id, invite_token, view_token, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
 );
+const setTokens = db.prepare("UPDATE workspaces SET invite_token = ?, view_token = ? WHERE id = ?");
 const renameWs = db.prepare("UPDATE workspaces SET name = ?, updated_at = ? WHERE id = ?");
 const touchWs = db.prepare("UPDATE workspaces SET updated_at = ? WHERE id = ?");
 const deleteWs = db.prepare("DELETE FROM workspaces WHERE id = ?");
 const deleteWsUpdates = db.prepare("DELETE FROM doc_updates WHERE workspace_id = ?");
 const deleteWsSnapshot = db.prepare("DELETE FROM doc_snapshots WHERE workspace_id = ?");
 const deleteWsActivity = db.prepare("DELETE FROM activity WHERE workspace_id = ?");
+// The list never ships the share tokens — those are only handed to the owner
+// through the single-workspace endpoint.
 const listWs = db.prepare(`
-  SELECT w.*,
+  SELECT w.id, w.name, w.owner_id, w.created_at, w.updated_at,
     (SELECT COUNT(*) FROM members m WHERE m.workspace_id = w.id) AS member_count,
     (SELECT COUNT(*) FROM doc_updates d WHERE d.workspace_id = w.id) AS update_count
   FROM workspaces w ORDER BY w.updated_at DESC LIMIT ?`);
 const listWsForUser = db.prepare(`
-  SELECT w.*,
+  SELECT w.id, w.name, w.owner_id, w.created_at, w.updated_at,
     (SELECT COUNT(*) FROM members m WHERE m.workspace_id = w.id) AS member_count,
     (SELECT COUNT(*) FROM doc_updates d WHERE d.workspace_id = w.id) AS update_count
   FROM workspaces w
@@ -79,21 +95,37 @@ export function getWorkspace(id: string): Workspace | undefined {
   return wsById.get(id) as Workspace | undefined;
 }
 
-/** Called by the sync server the first time a room is opened. */
+/** Called by the sync server the first time a room is opened. The first person
+ *  to open a private room becomes its owner; the public demo room stays
+ *  ownerless so it never locks anyone out. */
 export function ensureWorkspace(id: string, ownerId: string | null): Workspace {
   const existing = getWorkspace(id);
   if (existing) return existing;
   const now = Date.now();
-  insertWs.run(id, defaultName(id), ownerId, now, now);
-  if (ownerId) addMember(id, ownerId, "owner");
-  return { id, name: defaultName(id), owner_id: ownerId, created_at: now, updated_at: now };
+  const owner = isPublicRoom(id) ? null : ownerId;
+  const invite = newToken();
+  const view = newToken();
+  insertWs.run(id, defaultName(id), owner, invite, view, now, now);
+  if (owner) addMember(id, owner, "owner");
+  return { id, name: defaultName(id), owner_id: owner, invite_token: invite, view_token: view, created_at: now, updated_at: now };
 }
 
 export function createWorkspace(id: string, name: string, ownerId: string | null): Workspace {
   const now = Date.now();
-  insertWs.run(id, name, ownerId, now, now);
+  const invite = newToken();
+  const view = newToken();
+  insertWs.run(id, name, ownerId, invite, view, now, now);
   if (ownerId) addMember(id, ownerId, "owner");
-  return { id, name, owner_id: ownerId, created_at: now, updated_at: now };
+  return { id, name, owner_id: ownerId, invite_token: invite, view_token: view, created_at: now, updated_at: now };
+}
+
+/** Backfill share tokens for workspaces created before the columns existed. */
+export function ensureTokens(ws: Workspace): Workspace {
+  if (ws.invite_token && ws.view_token) return ws;
+  const invite = ws.invite_token ?? newToken();
+  const view = ws.view_token ?? newToken();
+  setTokens.run(invite, view, ws.id);
+  return { ...ws, invite_token: invite, view_token: view };
 }
 
 export function setWorkspaceName(id: string, name: string): void {
@@ -130,15 +162,12 @@ export function addMember(workspaceId: string, userId: string, role = "editor"):
   insertMember.run(workspaceId, userId, role, Date.now());
 }
 
-const joinMemberStmt = db.prepare(
-  `INSERT INTO members (workspace_id, user_id, role, added_at) VALUES (?, ?, 'editor', ?)
-   ON CONFLICT(workspace_id, user_id) DO NOTHING`,
-);
+const memberRoleStmt = db.prepare("SELECT role FROM members WHERE workspace_id = ? AND user_id = ?");
 
-/** Record that a signed-in user has opened a workspace, without changing an
- *  existing role (so an owner is never downgraded). */
-export function joinMember(workspaceId: string, userId: string): void {
-  joinMemberStmt.run(workspaceId, userId, Date.now());
+/** The role a user holds in a workspace, or null if they are not a member. */
+export function getMemberRole(workspaceId: string, userId: string): string | null {
+  const row = memberRoleStmt.get(workspaceId, userId) as { role: string } | undefined;
+  return row?.role ?? null;
 }
 
 // ---- Activity ------------------------------------------------------------

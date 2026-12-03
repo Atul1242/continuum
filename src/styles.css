@@ -764,8 +764,20 @@ button {
 .conn.connecting .conn-dot { background: var(--warn); }
 .conn.offline { color: var(--down); }
 .conn.offline .conn-dot { background: var(--down); }
+.conn.denied { color: var(--down); }
+.conn.denied .conn-dot { background: var(--down); }
 .status-device {
   color: var(--secondary);
+}
+.status-pill {
+  color: var(--accent-2-ink);
+  background: color-mix(in srgb, var(--accent-2) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-2) 30%, transparent);
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 .status-unsaved {
   color: var(--warn);
@@ -1003,6 +1015,27 @@ button {
 .widget:hover .resize,
 .widget.selected .resize {
   opacity: 1;
+}
+
+/* ---- Read-only (viewer) ---- */
+/* The server is the real boundary; this just removes the affordances so a
+   viewer is not invited to make edits that would silently be dropped. */
+body.read-only .palette {
+  opacity: 0.5;
+  pointer-events: none;
+}
+body.read-only .resize {
+  display: none;
+}
+body.read-only .widget {
+  cursor: default;
+}
+body.read-only .fields input,
+body.read-only .fields textarea,
+body.read-only .fields select,
+body.read-only .inspector-actions {
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 /* ---- Account control (top bar) ---- */

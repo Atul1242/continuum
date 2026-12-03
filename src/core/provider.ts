@@ -23,7 +23,12 @@ import * as decoding from "lib0/decoding";
 const MSG_SYNC = 0;
 const MSG_AWARENESS = 1;
 
-export type ConnStatus = "connecting" | "online" | "offline";
+export type ConnStatus = "connecting" | "online" | "offline" | "denied";
+
+// Application close code the server uses to say "you may not open this room".
+// It is outside the reserved range and distinct from a dropped connection, so
+// the client can stop retrying and explain the situation instead of looping.
+const CLOSE_FORBIDDEN = 4403;
 
 type StatusListener = (status: ConnStatus) => void;
 
@@ -106,7 +111,7 @@ export class SyncProvider {
 
     ws.onmessage = (event) => this.handleMessage(new Uint8Array(event.data as ArrayBuffer));
 
-    ws.onclose = () => {
+    ws.onclose = (event) => {
       this.ws = null;
       // Forget everyone else's presence; it will be re-learned on reconnect.
       removeAwarenessStates(
@@ -116,6 +121,15 @@ export class SyncProvider {
         ),
         this,
       );
+      if (event.code === CLOSE_FORBIDDEN) {
+        // The server refused access. Retrying would just loop, so stop and let
+        // the UI explain it. The local-first document still works offline.
+        this.shouldConnect = false;
+        if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+        this.setStatus("denied");
+        return;
+      }
       if (this.shouldConnect) {
         this.setStatus("connecting");
         this.scheduleReconnect();

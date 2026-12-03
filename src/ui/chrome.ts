@@ -56,20 +56,30 @@ export function renderStatusbar(app: AppContext): void {
   const status = app.provider.status;
   const unsaved = userDraftCount(app.shared, app.identity.userId);
   const offline = status === "offline";
+  const connLabel =
+    status === "online"
+      ? "Synced"
+      : status === "connecting"
+        ? "Reconnecting…"
+        : status === "denied"
+          ? "No access"
+          : "Offline";
 
   const left = el("div", { class: "status-left" }, [
-    el("span", { class: `conn ${status}` }, [
-      el("span", { class: "conn-dot" }),
-      status === "online" ? "Synced" : status === "connecting" ? "Reconnecting…" : "Offline",
-    ]),
+    el("span", { class: `conn ${status}` }, [el("span", { class: "conn-dot" }), connLabel]),
     el("span", { class: "status-device" }, [`${app.identity.name} · ${app.identity.deviceLabel}`]),
-    unsaved
-      ? el("span", { class: "status-unsaved" }, [`${unsaved} unsaved`])
-      : el("span", { class: "status-saved" }, ["All changes saved"]),
+    app.readOnly
+      ? el("span", { class: "status-pill" }, ["View only"])
+      : unsaved
+        ? el("span", { class: "status-unsaved" }, [`${unsaved} unsaved`])
+        : el("span", { class: "status-saved" }, ["All changes saved"]),
   ]);
 
   const right = el("div", { class: "status-right" }, [
     el("button", { class: "btn ghost", onClick: () => app.copyShareLink() }, ["Copy link"]),
+    ...(app.role === "owner"
+      ? [el("button", { class: "btn ghost", onClick: () => app.copyViewLink() }, ["View link"])]
+      : []),
     el("button", {
       class: `btn ${offline ? "primary" : "ghost"}`,
       onClick: () => app.toggleOffline(),

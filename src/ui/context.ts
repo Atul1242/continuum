@@ -3,7 +3,7 @@ import type { Identity } from "../core/identity";
 import type { SyncProvider } from "../core/provider";
 import type { SessionController } from "../core/session";
 import type { ConflictWatcher } from "../core/conflicts";
-import type { ApiUser } from "../core/api";
+import type { ApiUser, WorkspaceRole } from "../core/api";
 
 // The surface the UI modules are allowed to touch. main.ts implements it. This
 // keeps rendering code declarative — it reads `ui` and calls actions, and never
@@ -25,6 +25,11 @@ export interface AppContext {
   session: SessionController;
   conflicts: ConflictWatcher;
   account: ApiUser | null;
+  // The caller's role in this workspace, and whether editing is allowed. A
+  // viewer (or a denied connection) is read-only; the UI disables mutations and
+  // the server enforces it regardless.
+  role: WorkspaceRole | null;
+  readOnly: boolean;
   ui: UIState;
 
   select(id: string | null): void;
@@ -45,6 +50,7 @@ export interface AppContext {
 
   renameWorkspace(name: string): void;
   copyShareLink(): void;
+  copyViewLink(): void;
 
   toggleOffline(): void;
   toggleActivity(): void;
