@@ -51,8 +51,10 @@ function nextOrder(shared: Shared): number {
   return max + 1;
 }
 
-export function addWidget(shared: Shared, type: WidgetType, actor: string): string {
-  const id = rid();
+// `id` is normally random, but a caller may pass a stable one — the sample
+// dashboard does, so that if two fresh clients seed the shared room at once the
+// widgets converge on the same keys (CRDT) instead of duplicating.
+export function addWidget(shared: Shared, type: WidgetType, actor: string, id: string = rid()): string {
   const size = DEFAULT_SIZE[type];
   const order = nextOrder(shared);
   shared.doc.transact(() => {

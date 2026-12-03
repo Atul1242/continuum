@@ -364,11 +364,15 @@ function seedIfEmpty(app: AppContext): void {
     }, identity.userId);
   };
 
-  place(addWidget(shared, "metric", identity.userId), { value: "1,284", unit: "/min", trend: 4 }, "Transactions / min");
-  place(addWidget(shared, "metric", identity.userId), { value: "37", unit: "", trend: -12 }, "Failed (last hour)");
-  place(addWidget(shared, "status", identity.userId), { state: "warn", label: "Gateway degraded" }, "Payment gateway");
-  place(addWidget(shared, "chart", identity.userId), { series: [9, 11, 8, 14, 10, 18, 22, 16], kind: "line" }, "Failure rate — 24h");
-  place(addWidget(shared, "note", identity.userId), {}, "Incident notes");
+  // Stable ids so a concurrent seed from another fresh client converges here
+  // rather than creating a second copy of every card.
+  const add = (type: Parameters<typeof addWidget>[1], id: string): string =>
+    addWidget(shared, type, identity.userId, `seed-${id}`);
+  place(add("metric", "transactions"), { value: "1,284", unit: "/min", trend: 4 }, "Transactions / min");
+  place(add("metric", "failed"), { value: "37", unit: "", trend: -12 }, "Failed (last hour)");
+  place(add("status", "gateway"), { state: "warn", label: "Gateway degraded" }, "Payment gateway");
+  place(add("chart", "failure-rate"), { series: [9, 11, 8, 14, 10, 18, 22, 16], kind: "line" }, "Failure rate — 24h");
+  place(add("note", "incident-notes"), {}, "Incident notes");
   app.renderAll();
 }
 

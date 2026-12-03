@@ -139,3 +139,29 @@ test("draft counts are tracked per user", () => {
   assert.equal(userDraftCount(s, USER), 1);
   assert.equal(userDraftCount(s, other), 1);
 });
+
+// Simulate two fresh clients seeding the shared room before either has synced.
+function merge(a: ReturnType<typeof createShared>, b: ReturnType<typeof createShared>): void {
+  Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(b.doc));
+  Y.applyUpdate(b.doc, Y.encodeStateAsUpdate(a.doc));
+}
+
+test("concurrent seeds with a shared id converge to one widget", () => {
+  const a = createShared();
+  const b = createShared();
+  // Both clients add "the same" seed widget independently.
+  addWidget(a, "metric", "client-a", "seed-transactions");
+  addWidget(b, "metric", "client-b", "seed-transactions");
+  merge(a, b);
+  assert.equal(a.widgets.size, 1);
+  assert.equal(b.widgets.size, 1);
+});
+
+test("concurrent seeds with random ids would duplicate (why stable ids matter)", () => {
+  const a = createShared();
+  const b = createShared();
+  addWidget(a, "metric", "client-a"); // random id
+  addWidget(b, "metric", "client-b"); // different random id
+  merge(a, b);
+  assert.equal(a.widgets.size, 2); // the bug the stable ids avoid
+});
