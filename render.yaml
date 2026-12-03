@@ -1,0 +1,27 @@
+# Render Blueprint — deploy Continuum from this repo with no local CLI.
+#
+# In the Render dashboard: New → Blueprint, connect this GitHub repo, and Render
+# builds the Dockerfile and runs the one process that serves the app, the API,
+# and the sync socket. Render injects PORT and terminates HTTPS for you.
+#
+# Note: the free plan has no persistent disk, so the SQLite database resets on
+# each redeploy and the service sleeps when idle. That is fine for a live demo.
+# For durable data, upgrade the plan and add a `disk:` mounted at /var/data,
+# then point DB_PATH at it.
+services:
+  - type: web
+    name: continuum
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      # Kept inside the app directory, which is always writable (ephemeral on
+      # the free plan — see the note above).
+      - key: DB_PATH
+        value: /app/.data/continuum.db

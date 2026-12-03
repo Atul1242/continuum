@@ -97,7 +97,7 @@ Runs on Node's built-in test runner (no extra framework), in three layers:
 
 ## Deploy
 
-Continuum runs as **one process** that serves the built frontend, the REST API, and the sync socket on a single origin, so it only needs a host that supports a long-lived Node server with WebSockets and a little disk. The repo ships a `Dockerfile` and a `fly.toml` — the full walkthrough (Fly.io and plain Docker) is in [`docs/DEPLOY.md`](docs/DEPLOY.md).
+Continuum runs as **one process** that serves the built frontend, the REST API, and the sync socket on a single origin, so it only needs a host that supports a long-lived Node server with WebSockets and a little disk. The repo ships a `Dockerfile`, a `render.yaml` (one-click, no CLI), and a `fly.toml` — the full walkthrough (Render, Fly.io, and plain Docker) is in [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ```bash
 # production build + serve locally, exactly as the container does

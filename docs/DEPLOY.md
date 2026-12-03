@@ -20,6 +20,26 @@ a persistent volume for the SQLite database.
 | `SYNC_TOKEN` | Optional shared secret for the sync socket | `fly secrets set` (optional) |
 | `CORS_ORIGIN` | Lock CORS to one origin (optional; same-origin needs none) | — |
 
+## Deploy to Render (no local CLI)
+
+Render builds straight from this repo's `Dockerfile` in the browser — nothing to
+install locally. The repo ships a `render.yaml` blueprint.
+
+1. Sign in at [render.com](https://render.com) (you can use "Sign in with GitHub").
+2. **New → Blueprint**, and connect this GitHub repository.
+3. Render reads `render.yaml`, creates the web service, builds, and deploys.
+4. It's live at `https://<your-service>.onrender.com`.
+
+Pushing to the connected branch auto-deploys (`autoDeploy: true`). Render injects
+`PORT`, terminates HTTPS, and polls `/api/health` before going live — all already
+wired up.
+
+**Free-plan trade-offs:** no persistent disk, so the SQLite database resets on
+each redeploy, and the service sleeps after ~15 minutes idle (the next visit
+triggers a short cold start). Fine for a live demo. For durable data, upgrade the
+plan, add a `disk:` mounted at `/var/data` in `render.yaml`, and set `DB_PATH` to
+a file on it.
+
 ## Deploy to Fly.io
 
 Prerequisites: a Fly account and [`flyctl`](https://fly.io/docs/flyctl/install/)
