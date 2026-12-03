@@ -83,15 +83,29 @@ SYNC_TOKEN=some-secret npm run dev
 # then open http://localhost:5173/?token=some-secret
 ```
 
+## Tests
+
+```bash
+npm test
+```
+
+Runs on Node's built-in test runner (no extra framework), in three layers:
+
+- **`test/packing.test.ts`** — the masonry bin-packing: every widget is placed, nothing overlaps, rows reflow, and layout is deterministic.
+- **`test/model.test.ts`** — the CRDT document operations against a real Yjs doc: widget CRUD, ordering, size clamping, the legacy `x/y → order` migration, and the draft stage/commit/discard lifecycle.
+- **`test/access.test.ts`** — end-to-end access control: it boots a real server with a throwaway database and exercises the owner / member / viewer / guest matrix on both the sync socket and the REST API — including a wire-level check that a viewer's write is **not** broadcast while an editor's is.
+
 ## Project structure
 
 ```
 src/
   core/        state, identity, persistence, sync provider, session engine, conflict watcher
   ui/          palette, canvas, inspector, chrome, presence — pure render functions
+               (packing.ts holds the DOM-free masonry geometry)
   main.ts      orchestration: wires the document, provider, session, and UI together
 server/        Fastify API + Yjs sync on one port, backed by SQLite
   index.ts     entry; config.ts, db.ts, store.ts, auth.ts, models.ts, sync.ts, api.ts
+test/          node:test suites — packing, CRDT model, end-to-end access control
 docs/
   ARCHITECTURE.md   full design and trade-offs
   BACKEND.md        REST API, database schema, and persistence
@@ -102,6 +116,7 @@ docs/
 
 Continuum is a local-first app, which removes a whole class of exposure — sensitive state lives in the browser and is only shared with peers you invite into a workspace. On top of that:
 
+- **Per-workspace access control.** The sync socket and the REST API both refuse a private workspace to anyone who is not its owner or an invited member — the decision is made before any document bytes are sent. Sharing is capability-based (unguessable per-workspace edit/view tokens), and the `viewer` role is read-only *at the server*: a viewer's update frames are dropped, so their edits never persist or reach other clients. See [`docs/BACKEND.md`](docs/BACKEND.md#access-control).
 - **No HTML injection path.** Every piece of user or peer content — widget titles, note bodies, table cells, display names, cursors — is rendered through text nodes, never `innerHTML`. There is no string-to-DOM sink in the codebase.
 - **Optional shared-secret auth.** Set `SYNC_TOKEN` and the relay rejects any client that doesn't present it (`?token=`). Unset by default so local demos stay frictionless.
 - **Workspace-name validation.** Names are constrained to `[a-z0-9_-]{1,64}` on both client and server, so they can't be used for path traversal when the server snapshots a workspace to disk.
@@ -110,7 +125,7 @@ Continuum is a local-first app, which removes a whole class of exposure — sens
 
 ## Honest limitations
 
-- Accounts exist (scrypt + sessions), but per-workspace authorisation isn't enforced yet — any client may still open any workspace's sync socket. The `members`/`role` tables are in place for it, and wiring the frontend sign-in to them is the next step.
+- Sharing works by link-with-token, but there is no in-app UI yet to list or remove a workspace's members — roles are managed through the share links and the database.
 - The in-document session (operational) state has no TTL or garbage collection.
 
 These are deliberate scope choices, not oversights — see the architecture notes for where each would slot in.

@@ -9,7 +9,8 @@
     "server": "tsx watch server/index.ts",
     "server:prod": "tsx server/index.ts",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
@@ -22,7 +23,8 @@
     "vanta": "^0.5.24",
     "y-indexeddb": "^9.0.12",
     "y-protocols": "^1.0.6",
-    "yjs": "^13.6.20"
+    "yjs": "^13.6.20",
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

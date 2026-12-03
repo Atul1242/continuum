@@ -3,68 +3,30 @@ import { readWidget, type WidgetView } from "../core/model";
 import { renderWidgetBody } from "./widget";
 import { typeIcon } from "./icons";
 import { el } from "./dom";
+import {
+  CELL_W,
+  CELL_H,
+  GAP,
+  PAD,
+  MIN_W,
+  MAX_W,
+  MIN_H,
+  MAX_H,
+  columnsForWidth,
+  pack,
+  type Cell,
+} from "./packing";
 
 // The dashboard surface is an auto-packing masonry grid (think Google Keep):
 // widgets flow into a responsive number of columns by their order, never
 // overlapping. Adding, deleting, resizing or reordering recomputes the packing
-// and the cards glide to their new slots. Positions are derived, not stored —
-// the document only keeps each widget's size and order.
-
-export const CELL_W = 92;
-export const CELL_H = 62;
-export const GAP = 18;
-const PAD = 20;
-const MIN_W = 2;
-const MAX_W = 12;
-const MIN_H = 2;
-const MAX_H = 10;
-
-interface Cell {
-  x: number;
-  y: number;
-}
+// (see packing.ts) and the cards glide to their new slots. Positions are
+// derived, not stored — the document only keeps each widget's size and order.
 
 const nodes = new Map<string, HTMLElement>();
 
 function columnsFor(wrap: HTMLElement): number {
-  return Math.max(1, Math.floor((wrap.clientWidth - PAD * 2) / CELL_W));
-}
-
-// First-fit packing of ordered widgets into `columns`; returns a cell position
-// per widget and the total row count.
-function pack(views: WidgetView[], columns: number): { pos: Map<string, Cell>; rows: number } {
-  const occ: boolean[][] = [];
-  const ensure = (r: number): void => {
-    while (occ.length <= r) occ.push(new Array<boolean>(columns).fill(false));
-  };
-  const free = (x: number, y: number, w: number, h: number): boolean => {
-    for (let r = y; r < y + h; r++) {
-      ensure(r);
-      for (let c = x; c < x + w; c++) if (occ[r]![c]) return false;
-    }
-    return true;
-  };
-  const fill = (x: number, y: number, w: number, h: number): void => {
-    for (let r = y; r < y + h; r++) for (let c = x; c < x + w; c++) occ[r]![c] = true;
-  };
-
-  const pos = new Map<string, Cell>();
-  for (const v of views) {
-    const w = Math.max(1, Math.min(v.w, columns));
-    const h = Math.max(1, v.h);
-    let done = false;
-    for (let y = 0; !done; y++) {
-      for (let x = 0; x <= columns - w; x++) {
-        if (free(x, y, w, h)) {
-          fill(x, y, w, h);
-          pos.set(v.id, { x, y });
-          done = true;
-          break;
-        }
-      }
-    }
-  }
-  return { pos, rows: occ.length };
+  return columnsForWidth(wrap.clientWidth);
 }
 
 function orderedViews(app: AppContext): WidgetView[] {
