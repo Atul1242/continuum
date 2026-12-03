@@ -14,6 +14,7 @@ import { timingSafeEqual } from "node:crypto";
 
 import { config } from "./config";
 import { loadDoc, persistUpdate, maybeCompact } from "./store";
+import { seedDemoDoc } from "./seed";
 import {
   ensureWorkspace,
   getWorkspace,
@@ -121,6 +122,11 @@ function getRoom(name: string): Room {
       }
     },
   );
+
+  // The public demo room gets its sample dashboard from the server, authoritative
+  // and idempotent, so clients never seed it (and so can never duplicate it). The
+  // seed update is persisted and broadcast through the handler attached above.
+  if (isPublicRoom(name)) seedDemoDoc(doc);
 
   rooms.set(name, room);
   return room;
