@@ -3,7 +3,11 @@
 // the server-side activity log. Credentials are included so the session cookie
 // travels with every call.
 
-const BASE = `${location.protocol}//${location.hostname}:${__API_PORT__}/api`;
+// In production the API is same-origin (__API_PORT__ is empty); in dev it lives
+// on a separate port, reached on the same hostname so a LAN device still works.
+const BASE = __API_PORT__
+  ? `${location.protocol}//${location.hostname}:${__API_PORT__}/api`
+  : `${location.origin}/api`;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // Only declare a JSON body when we actually send one — a body-less request

@@ -60,7 +60,9 @@ async function boot(): Promise<void> {
 
   const proto = location.protocol === "https:" ? "wss" : "ws";
   const params = new URL(location.href).searchParams;
-  const base = `${proto}://${location.hostname}:${__API_PORT__}/sync/${encodeURIComponent(workspace)}`;
+  // Dev: a separate sync port on the same hostname. Production: same origin.
+  const host = __API_PORT__ ? `${location.hostname}:${__API_PORT__}` : location.host;
+  const base = `${proto}://${host}/sync/${encodeURIComponent(workspace)}`;
   const query = new URLSearchParams();
   if (params.get("token")) query.set("token", params.get("token")!);
   if (params.get("invite")) query.set("invite", params.get("invite")!);

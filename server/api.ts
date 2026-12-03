@@ -97,7 +97,7 @@ export function registerApi(app: FastifyInstance): void {
   app.post("/api/auth/logout", async (req, reply) => {
     const token = req.cookies[config.cookieName];
     if (token) destroySession(token);
-    reply.clearCookie(config.cookieName, { path: "/" });
+    reply.clearCookie(config.cookieName, { path: "/", sameSite: "lax", secure: config.cookieSecure });
     return { ok: true };
   });
 
@@ -179,6 +179,7 @@ function issueSession(reply: FastifyReply, userId: string, ua: string | undefine
     httpOnly: true,
     sameSite: "lax",
     path: "/",
+    secure: config.cookieSecure,
     maxAge: Math.floor(config.sessionTtlMs / 1000),
   });
 }

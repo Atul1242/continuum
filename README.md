@@ -95,6 +95,16 @@ Runs on Node's built-in test runner (no extra framework), in three layers:
 - **`test/model.test.ts`** — the CRDT document operations against a real Yjs doc: widget CRUD, ordering, size clamping, the legacy `x/y → order` migration, and the draft stage/commit/discard lifecycle.
 - **`test/access.test.ts`** — end-to-end access control: it boots a real server with a throwaway database and exercises the owner / member / viewer / guest matrix on both the sync socket and the REST API — including a wire-level check that a viewer's write is **not** broadcast while an editor's is.
 
+## Deploy
+
+Continuum runs as **one process** that serves the built frontend, the REST API, and the sync socket on a single origin, so it only needs a host that supports a long-lived Node server with WebSockets and a little disk. The repo ships a `Dockerfile` and a `fly.toml` — the full walkthrough (Fly.io and plain Docker) is in [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+```bash
+# production build + serve locally, exactly as the container does
+npm run build && DB_PATH=./data/continuum.db PORT=8080 npm start
+# open http://localhost:8080
+```
+
 ## Project structure
 
 ```
