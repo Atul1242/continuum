@@ -102,6 +102,10 @@ button {
   flex: 1;
   display: grid;
   grid-template-columns: 252px minmax(0, 1fr) 320px;
+  /* Bound the single row to the shell height so the stage (and the canvas
+     inside it) stay viewport-tall and scroll internally, instead of growing
+     to content height and being clipped by the body's overflow:hidden. */
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -269,6 +273,9 @@ button {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  /* Allow the flex column to shrink below its content so #canvas-wrap can own
+     the scroll rather than letting the stage grow past the viewport. */
+  min-height: 0;
 }
 #topbar {
   height: 60px;
