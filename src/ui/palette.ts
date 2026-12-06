@@ -51,7 +51,7 @@ function renderComposer(app: AppContext): HTMLElement {
     if ((e as KeyboardEvent).key === "Enter") app.commitComposer();
   });
 
-  return el("div", { class: "composer" }, [
+  const node = el("div", { class: "composer" }, [
     el("div", { class: "composer-head" }, [`New ${composer.type}`]),
     input,
     el("div", { class: "composer-actions" }, [
@@ -62,4 +62,13 @@ function renderComposer(app: AppContext): HTMLElement {
       "Half-finished? This stays with you — switch devices and it's still here.",
     ]),
   ]);
+
+  // Bring the composer into view and focus it — important in the mobile sheet,
+  // where it opens below the type list.
+  requestAnimationFrame(() => {
+    node.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    input.focus({ preventScroll: true });
+  });
+
+  return node;
 }

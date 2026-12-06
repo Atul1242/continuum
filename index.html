@@ -25,6 +25,12 @@
     </div>
     <div id="statusbar"></div>
     <div id="toasts"></div>
+    <!-- Mobile-only: backdrop + "Add" button that open the palette / inspector
+         as bottom sheets, since the side panels collapse on small screens. -->
+    <div id="m-scrim" hidden></div>
+    <button id="m-add" type="button" aria-label="Add a widget" hidden>
+      <span aria-hidden="true">＋</span> Add
+    </button>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

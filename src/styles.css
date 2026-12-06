@@ -1343,6 +1343,55 @@ body.loaded #inspector {
   transition-delay: 0.08s;
 }
 
+/* ---- Mobile sheet controls ---- */
+/* Hidden on desktop; the responsive blocks below switch them on and turn the
+   side panels into bottom sheets so a phone can still add and edit widgets. */
+#m-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: none;
+  padding: 0;
+  background: rgba(27, 24, 19, 0.4);
+  border: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-lg) ease-out;
+}
+body.palette-open #m-scrim,
+body.inspector-open #m-scrim {
+  opacity: 1;
+  pointer-events: auto;
+}
+#m-add {
+  position: fixed;
+  right: 16px;
+  bottom: 58px;
+  z-index: 55;
+  display: none;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--ink);
+  border: none;
+  border-radius: 999px;
+  box-shadow: 0 12px 26px -8px rgba(27, 24, 19, 0.5);
+  transition: transform var(--dur) ease-out, background var(--dur) ease-out;
+}
+#m-add span {
+  font-size: 17px;
+  line-height: 1;
+}
+#m-add:active {
+  transform: scale(0.96);
+}
+#m-add:hover {
+  background: var(--ink-hover);
+}
+
 @media (max-width: 1180px) {
   #app { grid-template-columns: 220px minmax(0, 1fr) 288px; }
 }
@@ -1352,12 +1401,44 @@ body.loaded #inspector {
 }
 @media (max-width: 1040px) {
   #app { grid-template-columns: 210px minmax(0, 1fr); }
-  #inspector { display: none; }
   #activity { width: min(360px, 88vw); }
+
+  /* The inspector leaves the grid and becomes a bottom sheet that slides up
+     whenever a widget is selected, so editing still works on a narrow screen. */
+  #inspector.panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: min(76vh, 580px);
+    padding-top: 28px;
+    border-left: none;
+    border-top: 1px solid var(--line);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -18px 46px -22px rgba(27, 24, 19, 0.42);
+    transform: translateY(101%);
+    transition: transform var(--dur-lg) cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 70;
+  }
+  #inspector.panel::before {
+    content: "";
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 999px;
+    background: var(--line-2);
+  }
+  body.inspector-open #inspector.panel {
+    transform: translateY(0);
+  }
+  #m-scrim { display: block; }
 }
 @media (max-width: 760px) {
-  #app { grid-template-columns: 1fr; }
-  #palette { display: none; }
+  #app { grid-template-columns: minmax(0, 1fr); }
   #topbar { gap: 12px; padding: 0 16px; }
   #statusbar { padding: 0 14px; }
   .status-left { gap: 12px; }
@@ -1369,6 +1450,42 @@ body.loaded #inspector {
     align-items: flex-start;
   }
   .resume-actions { width: 100%; }
+
+  /* The palette becomes a bottom sheet opened by the floating Add button. */
+  #palette.panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: min(72vh, 540px);
+    padding-top: 28px;
+    border-right: none;
+    border-top: 1px solid var(--line);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -18px 46px -22px rgba(27, 24, 19, 0.42);
+    transform: translateY(101%);
+    transition: transform var(--dur-lg) cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 70;
+  }
+  #palette.panel::before {
+    content: "";
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 999px;
+    background: var(--line-2);
+  }
+  body.palette-open #palette.panel {
+    transform: translateY(0);
+  }
+  #m-add { display: inline-flex; }
+  body.palette-open #m-add,
+  body.inspector-open #m-add { display: none; }
+  body.read-only #m-add { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -13,6 +13,27 @@ body.landing {
   color: var(--text);
 }
 
+/* Lenis smooth-scroll needs the root to grow to the content height. Without
+ * this the base `html { height: 100% }` stays locked to the viewport, Lenis
+ * finds nothing to scroll, and — because it hijacks the wheel — the page looks
+ * frozen. These are Lenis's own required styles. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
 #landing {
   --ink-0: #0a0d13;
   --ink-1: #0e121b;
@@ -312,6 +333,44 @@ body.landing {
 .l-foot-dim {
   color: var(--muted);
   font-size: 13px;
+}
+
+/* ---- Responsive ---- */
+
+@media (max-width: 620px) {
+  .l-nav {
+    padding: 16px clamp(16px, 5vw, 20px);
+    gap: 10px;
+  }
+  /* The page scrolls to Features anyway; drop the link so the CTAs fit. */
+  .l-nav-link {
+    display: none;
+  }
+  .l-nav-right {
+    gap: 8px;
+  }
+  .l-btn {
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+  .l-hero-body {
+    gap: 18px;
+    padding-bottom: 32px;
+  }
+  .l-cta {
+    width: 100%;
+  }
+  .l-cta .l-btn {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+}
+
+@media (max-width: 380px) {
+  /* Very narrow: one call to action is enough in the top bar. */
+  .l-nav .l-ghost {
+    display: none;
+  }
 }
 
 /* First paint hides nothing; animations (when enabled) take over from here. */

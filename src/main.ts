@@ -137,6 +137,9 @@ async function boot(): Promise<void> {
     select(id) {
       ui.selectedId = id;
       session.patch({ selectedWidgetId: id });
+      // On small screens, a user-driven selection raises the inspector sheet;
+      // the initial render restores selection without opening it.
+      document.body.classList.toggle("inspector-open", !!(id && shared.widgets.has(id)));
       renderCanvas(app);
       renderInspector(app);
     },
@@ -171,12 +174,14 @@ async function boot(): Promise<void> {
       }
       ui.composer = null;
       session.patch({ composer: null });
+      document.body.classList.remove("palette-open"); // close the mobile sheet
       app.select(id);
       renderPalette(app);
     },
     cancelComposer() {
       ui.composer = null;
       session.patch({ composer: null });
+      document.body.classList.remove("palette-open"); // close the mobile sheet
       renderPalette(app);
     },
 
@@ -256,6 +261,7 @@ async function boot(): Promise<void> {
 
   wireObservers(app, awareness);
   trackCursor(app);
+  wireMobileSheets(app);
   document.body.classList.toggle("read-only", readOnly);
   renderAll();
   requestAnimationFrame(() => document.body.classList.add("loaded"));
@@ -302,6 +308,30 @@ async function boot(): Promise<void> {
 
   // Seed a starter dashboard the first time this workspace is ever opened.
   setTimeout(() => seedIfEmpty(app), 700);
+}
+
+// On small screens the palette and inspector collapse into bottom sheets. The
+// floating Add button raises the palette; selecting a widget raises the
+// inspector (handled in renderInspector); the backdrop dismisses whichever is up.
+function wireMobileSheets(app: AppContext): void {
+  const add = document.getElementById("m-add");
+  const scrim = document.getElementById("m-scrim");
+  add?.removeAttribute("hidden");
+  scrim?.removeAttribute("hidden");
+
+  add?.addEventListener("click", () => {
+    if (app.readOnly) return;
+    document.body.classList.remove("inspector-open");
+    app.select(null);
+    document.body.classList.toggle("palette-open");
+  });
+
+  scrim?.addEventListener("click", () => {
+    if (app.ui.composer) app.cancelComposer();
+    document.body.classList.remove("palette-open");
+    if (app.ui.selectedId) app.select(null); // also drops inspector-open
+    document.body.classList.remove("inspector-open");
+  });
 }
 
 function wireObservers(app: AppContext, awareness: Awareness): void {

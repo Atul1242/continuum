@@ -22,6 +22,8 @@ export function renderInspector(app: AppContext): void {
       el("div", { class: "panel-title" }, ["Inspector"]),
       el("div", { class: "inspector-empty" }, ["Select a widget to edit it."]),
     );
+    // On small screens the inspector is a sheet — close it when nothing is selected.
+    document.body.classList.remove("inspector-open");
     return;
   }
 

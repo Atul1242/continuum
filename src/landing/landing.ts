@@ -135,8 +135,11 @@ function enhance(): void {
     NET({
       el: "#vanta",
       THREE,
+      // Keep the desktop parallax, but let the page own touch gestures — with
+      // touchControls on, the backdrop captures touch-drags on phones and the
+      // page can't be scrolled over the full-height hero.
       mouseControls: true,
-      touchControls: true,
+      touchControls: false,
       gyroControls: false,
       minHeight: 200,
       minWidth: 200,
